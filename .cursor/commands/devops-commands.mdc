@@ -1,0 +1,551 @@
+---
+description: DevOps commands reference for Terraform, AWS CLI, and common operations
+---
+
+# DevOps Commands Reference
+
+Quick reference for common DevOps commands used in daily operations.
+
+## Terraform Commands
+
+### Initialization & Setup
+
+```bash
+# Initialize Terraform
+terraform init
+
+# Initialize with backend migration
+terraform init -migrate-state
+
+# Initialize with upgrade for providers
+terraform init -upgrade
+
+# Format Terraform files
+terraform fmt
+
+# Format and check (CI/CD)
+terraform fmt -check -recursive
+
+# Validate configuration
+terraform validate
+
+# Validate with check blocks
+terraform validate -check
+```
+
+### Planning & Applying
+
+```bash
+# Create execution plan
+terraform plan
+
+# Save plan to file
+terraform plan -out=tfplan
+
+# Apply saved plan
+terraform apply tfplan
+
+# Apply with auto-approve
+terraform apply -auto-approve
+
+# Plan with specific variables
+terraform plan -var="instance_type=t3.large" -var-file=prod.tfvars
+
+# Plan destroy
+terraform plan -destroy
+```
+
+### State Management
+
+```bash
+# List resources in state
+terraform state list
+
+# Show resource details
+terraform state show aws_instance.web
+
+# Move resource in state
+terraform state mv aws_instance.old aws_instance.new
+
+# Remove resource from state (not destroy)
+terraform state rm aws_instance.web
+
+# Pull remote state
+terraform state pull > state.json
+
+# Push state to remote
+terraform state push state.json
+
+# List workspaces
+terraform workspace list
+
+# Create new workspace
+terraform workspace new staging
+
+# Select workspace
+terraform workspace select production
+```
+
+### Import & Migration
+
+```bash
+# Import existing resource
+terraform import aws_instance.web i-1234567890abcdef0
+
+# Import using import block (Terraform 1.5+)
+# Add to .tf file:
+# import {
+#   to = aws_instance.web
+#   id = "i-1234567890abcdef0"
+# }
+terraform plan -generate-config-out=generated.tf
+
+# Move resource block
+# Add to .tf file:
+# moved {
+#   from = aws_instance.old
+#   to   = aws_instance.new
+# }
+```
+
+### Output & Inspection
+
+```bash
+# Show all outputs
+terraform output
+
+# Show specific output
+terraform output instance_ip
+
+# Show outputs as JSON
+terraform output -json
+
+# Graph visualization
+terraform graph | dot -Tsvg > graph.svg
+
+# Show providers
+terraform providers
+
+# Show required providers
+terraform providers schema -json
+```
+
+### Cleanup
+
+```bash
+# Remove .terraform directory
+rm -rf .terraform
+
+# Remove .terraform.lock.hcl
+rm .terraform.lock.hcl
+
+# Clean up old state versions (if using S3 backend)
+aws s3 ls s3://terraform-state-bucket/env/prod/ --recursive
+```
+
+## AWS CLI Commands
+
+### Authentication & Configuration
+
+```bash
+# Configure AWS CLI
+aws configure
+
+# Set profile
+export AWS_PROFILE=production
+
+# List profiles
+aws configure list-profiles
+
+# Get current identity
+aws sts get-caller-identity
+
+# Assume role
+aws sts assume-role --role-arn arn:aws:iam::123456789012:role/MyRole --role-session-name mysession
+```
+
+### EC2 Operations
+
+```bash
+# List instances
+aws ec2 describe-instances --query 'Reservations[*].Instances[*].[InstanceId,State.Name,InstanceType,PublicIpAddress]' --output table
+
+# Start instance
+aws ec2 start-instances --instance-ids i-1234567890abcdef0
+
+# Stop instance
+aws ec2 stop-instances --instance-ids i-1234567890abcdef0
+
+# Terminate instance
+aws ec2 terminate-instances --instance-ids i-1234567890abcdef0
+
+# Get instance details
+aws ec2 describe-instances --instance-ids i-1234567890abcdef0
+
+# List AMIs
+aws ec2 describe-images --owners self --query 'Images[*].[ImageId,Name,CreationDate]' --output table
+```
+
+### S3 Operations
+
+```bash
+# List buckets
+aws s3 ls
+
+# List bucket contents
+aws s3 ls s3://my-bucket/ --recursive
+
+# Copy file to S3
+aws s3 cp file.txt s3://my-bucket/
+
+# Sync directory to S3
+aws s3 sync ./local-folder s3://my-bucket/remote-folder/
+
+# Remove object
+aws s3 rm s3://my-bucket/file.txt
+
+# Remove bucket (must be empty)
+aws s3 rb s3://my-bucket --force
+
+# Get object
+aws s3 cp s3://my-bucket/file.txt ./
+
+# Presign URL (expires in 3600 seconds)
+aws s3 presign s3://my-bucket/file.txt --expires-in 3600
+```
+
+### IAM Operations
+
+```bash
+# List users
+aws iam list-users --query 'Users[*].[UserName,CreateDate]' --output table
+
+# List roles
+aws iam list-roles --query 'Roles[*].[RoleName,Arn]' --output table
+
+# Get role policy
+aws iam get-role-policy --role-name MyRole --policy-name MyPolicy
+
+# List attached policies
+aws iam list-attached-role-policies --role-name MyRole
+
+# Create access key
+aws iam create-access-key --user-name myuser
+
+# List access keys
+aws iam list-access-keys --user-name myuser
+```
+
+### VPC & Networking
+
+```bash
+# List VPCs
+aws ec2 describe-vpcs --query 'Vpcs[*].[VpcId,CidrBlock,State]' --output table
+
+# List subnets
+aws ec2 describe-subnets --query 'Subnets[*].[SubnetId,VpcId,CidrBlock,AvailabilityZone]' --output table
+
+# List security groups
+aws ec2 describe-security-groups --query 'SecurityGroups[*].[GroupId,GroupName,Description]' --output table
+
+# List route tables
+aws ec2 describe-route-tables --query 'RouteTables[*].[RouteTableId,VpcId]' --output table
+```
+
+### CloudWatch & Logs
+
+```bash
+# List log groups
+aws logs describe-log-groups --query 'logGroups[*].[logGroupName,creationTime]' --output table
+
+# Get log events
+aws logs get-log-events --log-group-name /aws/lambda/my-function --log-stream-name 2024/01/01/[$LATEST]abc123
+
+# Tail logs (requires awslogs or jq)
+aws logs tail /aws/lambda/my-function --follow
+
+# Create log group
+aws logs create-log-group --log-group-name /aws/myapp/logs
+```
+
+### Secrets Manager
+
+```bash
+# List secrets
+aws secretsmanager list-secrets --query 'SecretList[*].[Name,ARN]' --output table
+
+# Get secret value
+aws secretsmanager get-secret-value --secret-id my-secret --query SecretString --output text
+
+# Create secret
+aws secretsmanager create-secret --name my-secret --secret-string '{"username":"admin","password":"secret123"}'
+
+# Update secret
+aws secretsmanager update-secret --secret-id my-secret --secret-string '{"username":"admin","password":"newpassword"}'
+```
+
+### Parameter Store
+
+```bash
+# Get parameter
+aws ssm get-parameter --name /myapp/db/password --with-decryption --query Parameter.Value --output text
+
+# Put parameter
+aws ssm put-parameter --name /myapp/db/password --value "secret123" --type SecureString
+
+# List parameters
+aws ssm describe-parameters --query 'Parameters[*].[Name,Type,LastModifiedDate]' --output table
+```
+
+## Docker Commands
+
+### Container Management
+
+```bash
+# List running containers
+docker ps
+
+# List all containers
+docker ps -a
+
+# Run container
+docker run -d --name myapp nginx:latest
+
+# Stop container
+docker stop myapp
+
+# Start container
+docker start myapp
+
+# Remove container
+docker rm myapp
+
+# Remove all stopped containers
+docker container prune -f
+```
+
+### Image Management
+
+```bash
+# List images
+docker images
+
+# Build image
+docker build -t myapp:latest .
+
+# Tag image
+docker tag myapp:latest myregistry.com/myapp:v1.0.0
+
+# Push to registry
+docker push myregistry.com/myapp:v1.0.0
+
+# Remove image
+docker rmi myapp:latest
+
+# Remove unused images
+docker image prune -a -f
+```
+
+### Docker Compose
+
+```bash
+# Start services
+docker-compose up -d
+
+# Stop services
+docker-compose down
+
+# View logs
+docker-compose logs -f
+
+# Rebuild and start
+docker-compose up -d --build
+
+# Scale service
+docker-compose up -d --scale web=3
+```
+
+## Git Commands
+
+### Common Operations
+
+```bash
+# Status
+git status
+
+# Add files
+git add .
+
+# Commit
+git commit -m "feat: add terraform module for EC2"
+
+# Push
+git push origin main
+
+# Pull latest
+git pull origin main
+
+# Create branch
+git checkout -b feature/new-module
+
+# Switch branch
+git checkout main
+
+# Merge branch
+git merge feature/new-module
+
+# View log
+git log --oneline --graph --all
+
+# Show changes
+git diff
+
+# Stash changes
+git stash
+
+# Apply stash
+git stash pop
+```
+
+### Git Tags (for Terraform modules)
+
+```bash
+# Create tag
+git tag -a v1.0.0 -m "Release version 1.0.0"
+
+# Push tags
+git push origin v1.0.0
+
+# List tags
+git tag -l
+
+# Delete tag
+git tag -d v1.0.0
+```
+
+## Kubernetes Commands (kubectl)
+
+### Basic Operations
+
+```bash
+# Get pods
+kubectl get pods
+
+# Get pods in all namespaces
+kubectl get pods -A
+
+# Describe pod
+kubectl describe pod my-pod
+
+# Get logs
+kubectl logs my-pod
+
+# Follow logs
+kubectl logs -f my-pod
+
+# Execute command in pod
+kubectl exec -it my-pod -- /bin/bash
+
+# Apply manifest
+kubectl apply -f deployment.yaml
+
+# Delete resource
+kubectl delete -f deployment.yaml
+```
+
+## Useful One-Liners
+
+### Terraform
+
+```bash
+# Format all .tf files recursively
+find . -name "*.tf" -exec terraform fmt {} \;
+
+# Validate all Terraform directories
+find . -name "*.tf" -exec dirname {} \; | sort -u | xargs -I {} sh -c 'cd {} && terraform validate'
+
+# Count resources in state
+terraform state list | wc -l
+
+# Show all resource types
+terraform state list | sed 's/\.[^.]*$//' | sort -u
+```
+
+### AWS
+
+```bash
+# List all EC2 instances across regions
+for region in $(aws ec2 describe-regions --query 'Regions[*].RegionName' --output text); do
+  echo "=== $region ==="
+  aws ec2 describe-instances --region $region --query 'Reservations[*].Instances[*].[InstanceId,State.Name]' --output table
+done
+
+# Find untagged resources
+aws ec2 describe-instances --query 'Reservations[*].Instances[?Tags==`null`].[InstanceId]' --output text
+
+# List all S3 buckets with size
+aws s3 ls | awk '{print $3}' | xargs -I {} aws s3api list-objects-v2 --bucket {} --query 'sum(Contents[].Size)' --output text
+```
+
+### General
+
+```bash
+# Find large files in current directory
+find . -type f -size +100M -exec ls -lh {} \;
+
+# Count lines of code
+find . -name "*.tf" -o -name "*.py" -o -name "*.sh" | xargs wc -l
+
+# Search for TODO/FIXME comments
+grep -r "TODO\|FIXME" --include="*.tf" --include="*.py" --include="*.sh" .
+
+# Check for hardcoded secrets (basic)
+grep -r "password\|secret\|key" --include="*.tf" --include="*.py" | grep -v "#" | grep -v "variable"
+```
+
+## CI/CD Integration Examples
+
+### GitHub Actions (Terraform)
+
+```yaml
+# Example workflow snippet
+- name: Terraform Format Check
+  run: terraform fmt -check -recursive
+
+- name: Terraform Validate
+  run: terraform validate
+
+- name: Terraform Plan
+  run: terraform plan -out=tfplan
+
+- name: Terraform Apply
+  if: github.ref == 'refs/heads/main'
+  run: terraform apply -auto-approve tfplan
+```
+
+### Pre-commit Hooks
+
+```bash
+# Install pre-commit
+pip install pre-commit
+
+# Create .pre-commit-config.yaml
+# Run: pre-commit install
+# Run: pre-commit run --all-files
+```
+
+## Security Scanning
+
+```bash
+# Checkov (Terraform security scanner)
+checkov -d . --framework terraform
+
+# tfsec (Terraform security scanner)
+tfsec .
+
+# Terrascan
+terrascan scan -t terraform
+
+# TFLint
+tflint --recursive
+```

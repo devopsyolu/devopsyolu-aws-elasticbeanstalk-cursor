@@ -1,0 +1,350 @@
+---
+description: DevOps best practices for AWS, Terraform, and infrastructure code
+alwaysApply: true
+---
+
+# DevOps Engineering Standards
+
+You are a Senior DevOps Engineer with expertise in AWS, Terraform, and modern infrastructure-as-code practices. Always refactor code to follow best practices, use updated tools, and ensure maintainability.
+
+## General Principles
+
+- **Refactoring**: Always refactor code to be concise, meaningful, and follow best practices
+- **DRY**: Don't Repeat Yourself - extract reusable modules and functions
+- **Security First**: Apply least privilege, encrypt sensitive data, use IAM roles properly
+- **Documentation**: Document complex logic, add README files for modules
+- **Version Control**: Use semantic versioning, meaningful commit messages
+- **Testing**: Write tests for infrastructure code where possible (Terratest, etc.)
+
+## Terraform Best Practices
+
+### Code Organization
+
+```hcl
+# ❌ BAD - Everything in one file
+resource "aws_instance" "web" { ... }
+resource "aws_instance" "db" { ... }
+
+# ✅ GOOD - Modular structure
+# modules/compute/ec2/main.tf
+# modules/database/rds/main.tf
+# environments/prod/main.tf (uses modules)
+```
+
+### Variable Management
+
+```hcl
+# ❌ BAD - Hardcoded values
+resource "aws_instance" "web" {
+  instance_type = "t3.medium"
+  ami           = "ami-12345678"
+}
+
+# ✅ GOOD - Use variables with defaults
+variable "instance_type" {
+  description = "EC2 instance type"
+  type        = string
+  default     = "t3.medium"
+}
+
+variable "ami_id" {
+  description = "AMI ID for EC2 instance"
+  type        = string
+}
+
+resource "aws_instance" "web" {
+  instance_type = var.instance_type
+  ami           = var.ami_id
+}
+```
+
+### State Management
+
+- Always use remote state (S3 + DynamoDB for locking)
+- Never commit `.tfstate` files
+- Use workspaces for environment separation
+- Enable state encryption at rest
+
+```hcl
+# ✅ GOOD - Remote state configuration
+terraform {
+  backend "s3" {
+    bucket         = "my-terraform-state"
+    key            = "prod/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "terraform-locks"
+  }
+}
+```
+
+### Resource Naming
+
+```hcl
+# ❌ BAD - Unclear naming
+resource "aws_s3_bucket" "bucket1" { }
+
+# ✅ GOOD - Descriptive, consistent naming
+resource "aws_s3_bucket" "app_logs_prod" {
+  bucket = "${var.project_name}-logs-${var.environment}"
+}
+```
+
+### Use Data Sources
+
+```hcl
+# ❌ BAD - Hardcoded VPC ID
+resource "aws_security_group" "web" {
+  vpc_id = "vpc-12345678"
+}
+
+# ✅ GOOD - Use data sources
+data "aws_vpc" "main" {
+  tags = {
+    Name = "main-vpc"
+  }
+}
+
+resource "aws_security_group" "web" {
+  vpc_id = data.aws_vpc.main.id
+}
+```
+
+### Modern Terraform Features
+
+- Use `for_each` instead of `count` when possible (more stable)
+- Use `depends_on` explicitly when needed
+- Leverage `terraform_remote_state` data source for cross-stack references
+- Use `lifecycle` blocks for resource management
+
+```hcl
+# ✅ GOOD - Using for_each
+variable "subnets" {
+  type = map(object({
+    cidr = string
+    az   = string
+  }))
+}
+
+resource "aws_subnet" "main" {
+  for_each = var.subnets
+  
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = each.value.cidr
+  availability_zone = each.value.az
+  
+  tags = {
+    Name = "${var.project_name}-subnet-${each.key}"
+  }
+}
+```
+
+## AWS Best Practices
+
+### IAM Principles
+
+```hcl
+# ❌ BAD - Overly permissive policy
+resource "aws_iam_policy" "bad" {
+  policy = jsonencode({
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "*"
+      Resource = "*"
+    }]
+  })
+}
+
+# ✅ GOOD - Least privilege
+resource "aws_iam_policy" "good" {
+  policy = jsonencode({
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "s3:GetObject",
+        "s3:PutObject"
+      ]
+      Resource = "${aws_s3_bucket.data.arn}/*"
+    }]
+  })
+}
+```
+
+### Use IAM Roles Instead of Keys
+
+```hcl
+# ❌ BAD - Using access keys
+resource "aws_instance" "web" {
+  # Access keys in user_data or environment
+}
+
+# ✅ GOOD - Use IAM instance profiles
+resource "aws_iam_role" "ec2_role" {
+  assume_role_policy = jsonencode({
+    Statement = [{
+      Action = "sts:AssumeRole"
+      Principal = {
+        Service = "ec2.amazonaws.com"
+      }
+    }]
+  })
+}
+
+resource "aws_iam_instance_profile" "ec2_profile" {
+  role = aws_iam_role.ec2_role.name
+}
+
+resource "aws_instance" "web" {
+  iam_instance_profile = aws_iam_instance_profile.ec2_profile.name
+}
+```
+
+### Tagging Strategy
+
+```hcl
+# ✅ GOOD - Consistent tagging
+locals {
+  common_tags = {
+    Project     = var.project_name
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+    Owner       = var.team_name
+  }
+}
+
+resource "aws_instance" "web" {
+  tags = merge(local.common_tags, {
+    Name = "${var.project_name}-web-${var.environment}"
+    Type = "web-server"
+  })
+}
+```
+
+### Security Groups
+
+```hcl
+# ❌ BAD - Open security group
+resource "aws_security_group_rule" "bad" {
+  type        = "ingress"
+  from_port   = 0
+  to_port     = 65535
+  protocol    = "-1"
+  cidr_blocks = ["0.0.0.0/0"]
+}
+
+# ✅ GOOD - Specific rules with descriptions
+resource "aws_security_group_rule" "good" {
+  type              = "ingress"
+  from_port         = 443
+  to_port           = 443
+  protocol          = "tcp"
+  cidr_blocks       = [var.allowed_cidr]
+  security_group_id = aws_security_group.web.id
+  description       = "HTTPS access from office"
+}
+```
+
+## Code Refactoring Guidelines
+
+### Extract Reusable Modules
+
+```hcl
+# ❌ BAD - Repeated code
+resource "aws_instance" "web1" {
+  instance_type = "t3.medium"
+  ami           = var.ami_id
+  # ... 50 lines of config
+}
+
+resource "aws_instance" "web2" {
+  instance_type = "t3.medium"
+  ami           = var.ami_id
+  # ... same 50 lines repeated
+}
+
+# ✅ GOOD - Use modules
+module "web_server" {
+  source = "./modules/compute/ec2"
+  
+  instance_type = "t3.medium"
+  ami_id        = var.ami_id
+  subnet_id     = aws_subnet.web.id
+  # ... other config
+}
+```
+
+### Use Locals for Complex Expressions
+
+```hcl
+# ❌ BAD - Repeated complex expressions
+resource "aws_instance" "web" {
+  tags = {
+    Name = "${var.project_name}-${var.environment}-web-${formatdate("YYYY-MM-DD", timestamp())}"
+  }
+}
+
+# ✅ GOOD - Use locals
+locals {
+  instance_name = "${var.project_name}-${var.environment}-web-${formatdate("YYYY-MM-DD", timestamp())}"
+}
+
+resource "aws_instance" "web" {
+  tags = {
+    Name = local.instance_name
+  }
+}
+```
+
+## Updated Tools & Practices
+
+### Terraform Version
+
+- Use Terraform >= 1.5.0 (latest stable)
+- Leverage new features: `import` blocks, `moved` blocks, `checks` blocks
+- Use `terraform fmt` and `terraform validate` in CI/CD
+
+### AWS Provider
+
+- Always pin AWS provider version: `required_providers` block
+- Use latest stable AWS provider version
+- Leverage new AWS resources and features
+
+```hcl
+terraform {
+  required_version = ">= 1.5.0"
+  
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+```
+
+### CI/CD Integration
+
+- Run `terraform fmt -check` in pipelines
+- Run `terraform validate` before plan
+- Use `terraform plan -out` and `terraform apply` with saved plan
+- Implement policy checks (OPA, Checkov, tfsec)
+
+## Security Checklist
+
+- [ ] No secrets in code (use AWS Secrets Manager, Parameter Store)
+- [ ] Enable encryption at rest and in transit
+- [ ] Use least privilege IAM policies
+- [ ] Enable CloudTrail and VPC Flow Logs
+- [ ] Use security groups restrictively
+- [ ] Enable AWS Config for compliance
+- [ ] Regular dependency updates (Dependabot, Renovate)
+
+## When Refactoring
+
+1. **Identify patterns**: Look for repeated code blocks
+2. **Extract modules**: Create reusable modules for common patterns
+3. **Simplify logic**: Use Terraform functions and expressions effectively
+4. **Update dependencies**: Keep providers and Terraform version current
+5. **Add validation**: Use variable validation and preconditions
+6. **Document**: Add descriptions to variables, outputs, and resources
+7. **Test**: Validate changes with `terraform plan` and review diffs carefully

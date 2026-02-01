@@ -1,0 +1,67 @@
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+.terraform.lock.hcl
+terraform.tfplan
+terraform.tfplan.json
+*.tfplan
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# WordPress
+wordpress/wp-content/uploads/
+wordpress/wp-content/cache/
+wordpress/wp-content/upgrade/
+wordpress/wp-config-local.php
+wordpress/.htaccess.local
+
+# Docker
+docker-compose.override.yml
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Source bundles
+*.zip
+*.tar.gz
+wordpress-beanstalk.zip
+
+# Secrets
+secrets/
+*.pem
+*.key
+
+# Backup files
+*.bak
+*.backup
+
+# Node modules (if using build tools)
+node_modules/
+npm-debug.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/

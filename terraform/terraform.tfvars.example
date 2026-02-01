@@ -1,0 +1,27 @@
+# AWS Configuration
+aws_region = "eu-central-1"
+
+# Project Configuration
+project_name = "wordpress-devops"
+environment  = "dev"
+owner        = "devops-team"
+
+# VPC Configuration (leave null to use default VPC)
+# vpc_id     = "vpc-xxxxxxxx"
+# subnet_ids = ["subnet-xxxxxxxx", "subnet-yyyyyyyy"]
+
+# RDS Configuration
+db_instance_class      = "db.t3.micro"
+allocated_storage      = 20
+db_name                = "wordpress"
+db_username            = "admin"
+db_password            = "CHANGE_ME_SECURE_PASSWORD"
+backup_retention_period = 7
+multi_az               = false
+skip_final_snapshot    = true
+
+# Elastic Beanstalk Configuration
+solution_stack_name = "64bit Amazon Linux 2023 v4.0.0 running PHP 8.2"
+instance_type       = "t3.small"
+min_size           = 1
+max_size           = 4
